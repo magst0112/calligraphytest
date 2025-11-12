@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>書法社 POS 系統</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Microsoft JhengHei',sans-serif;background:linear-gradient(135deg,#A5D6A7 0%,#2E7D32 100%);min-height:100vh;padding:10px;}
+.container{max-width:1000px;margin:auto;background:white;border-radius:15px;box-shadow:0 4px 30px rgba(0,0,0,0.15);overflow:hidden;}
+.header{background:linear-gradient(135deg,#2E7D32 0%,#388E3C 100%);color:white;text-align:center;padding:20px;}
+.tabs{display:flex;border-bottom:3px solid #C8E6C9;}
+.tab{flex:1;text-align:center;padding:15px;cursor:pointer;font-size:18px;color:#2E7D32;border:none;background:none;}
+.tab.active{background:#E8F5E9;border-bottom:4px solid #2E7D32;font-weight:bold;}
+.content{display:none;padding:20px;}
+.content.active{display:block;}
+/* 收銀系統 */
+.category-tabs{display:flex;overflow-x:auto;margin-bottom:15px;border-bottom:2px solid #C8E6C9;}
+.category-tab{padding:8px 16px;cursor:pointer;border:none;background:none;color:#2E7D32;}
+.category-tab.active{font-weight:bold;border-bottom:2px solid #2E7D32;}
+.products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;}
+.product-btn{background:linear-gradient(135deg,#66BB6A 0%,#43A047 100%);color:white;border:none;border-radius:10px;padding:18px;font-size:15px;cursor:pointer;}
+.product-btn:hover{transform:translateY(-2px);}
+.cart{background:#F1F8E9;border-radius:10px;padding:15px;margin-top:20px;}
+.cart-item{display:flex;justify-content:space-between;background:white;padding:8px;border-radius:6px;margin-bottom:8px;}
+.qty-btn{background:#2E7D32;color:white;border:none;width:26px;height:26px;border-radius:4px;cursor:pointer;}
+.cart-total{text-align:center;font-weight:bold;color:#2E7D32;font-size:18px;margin-top:10px;}
+.checkout-btn,.clear-btn{width:100%;border:none;border-radius:8px;color:white;padding:12px;margin-top:10px;cursor:pointer;}
+.checkout-btn{background:#43A047;}
+.clear-btn{background:#81C784;}
+/* 設定 */
+.sub-tabs{display:flex;border-bottom:2px solid #C8E6C9;margin-bottom:15px;}
+.sub-tab{padding:10px 20px;border:none;background:none;cursor:pointer;color:#2E7D32;}
+.sub-tab.active{font-weight:bold;border-bottom:2px solid #2E7D32;}
+.setting-section{display:none;}
+.setting-section.active{display:block;}
+.form-group{margin-bottom:10px;}
+.form-group input{width:100%;padding:8px;border:1px solid #ccc;border-radius:5px;}
+.btn-primary,.btn-add-spec{background:#43A047;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;}
+.btn-delete{background:#E53935;color:white;border:none;border-radius:6px;padding:6px 10px;}
+.product-item{background:#F1F8E9;padding:10px;border-radius:8px;margin-bottom:8px;}
+.stock-table{width:100%;border-collapse:collapse;}
+.stock-table th,.stock-table td{border-bottom:1px solid #C8E6C9;padding:6px;}
+.stock-table th{background:#2E7D32;color:white;}
+.stock-low{color:#E53935;font-weight:bold;}
+.stock-ok{color:#2E7D32;}
+.order-item{background:white;border:1px solid #C8E6C9;border-radius:8px;padding:10px;margin-bottom:10px;}
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;}
+.modal-content{background:white;padding:20px;border-radius:10px;width:90%;max-width:300px;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header"><h1>書法社 POS 系統</h1></div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('pos')">💰 收銀系統</button>
+    <button class="tab" onclick="switchTab('settings')">⚙️ 系統設定</button>
+  </div>
+
+  <!-- 收銀系統 -->
+  <div id="pos" class="content active">
+    <div class="category-tabs" id="categoryTabs"></div>
+    <div class="products-grid" id="productsGrid"></div>
+    <div class="cart">
+      <h3>目前訂單</h3>
+      <div id="cartItems"></div>
+      <div class="cart-total">總計 NT$ <span id="cartTotal">0</span></div>
+      <button class="checkout-btn" onclick="checkout()">結帳</button>
+      <button class="clear-btn" onclick="clearCart()">清空</button>
+    </div>
+  </div>
+
+  <!-- 設定 -->
+  <div id="settings" class="content">
+    <div class="sub-tabs">
+      <button class="sub-tab active" onclick="showSection('manage',this)">📦 商品管理</button>
+      <button class="sub-tab" onclick="showSection('stock',this)">📊 庫存管理</button>
+      <button class="sub-tab" onclick="showSection('orders',this)">📋 歷史訂單</button>
+    </div>
+
+    <div id="manage" class="setting-section active">
+      <div class="add-product-form">
+        <h3>新增商品</h3>
+        <div class="form-group"><input id="productName" placeholder="商品名稱"></div>
+        <div class="form-group"><input id="productCategory" placeholder="分類"></div>
+        <div class="form-group"><input id="productPrice" type="number" placeholder="價格"></div>
+        <div class="form-group"><label>規格選項</label><div id="specsContainer"></div>
+          <button class="btn-add-spec" onclick="addSpecField()">+ 新增規格</button></div>
+        <div class="form-group"><input id="productStock" type="number" value="50" placeholder="初始庫存"></div>
+        <button class="btn-primary" onclick="addProduct()">新增商品</button>
+      </div>
+      <h3>商品列表</h3><div id="productList"></div>
+    </div>
+
+    <div id="stock" class="setting-section">
+      <h3>庫存管理</h3>
+      <table class="stock-table"><thead><tr><th>商品名稱</th><th>規格</th><th>庫存</th><th>狀態</th></tr></thead><tbody id="stockTable"></tbody></table>
+    </div>
+
+    <div id="orders" class="setting-section">
+      <h3>歷史訂單</h3><div id="orderList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 規格選擇彈窗 -->
+<div id="specModal" class="modal">
+  <div class="modal-content">
+    <h3 id="modalProductName"></h3>
+    <div id="modalSpecOptions"></div>
+    <button class="btn-primary" style="width:100%;margin-top:10px;" onclick="closeModal()">取消</button>
+  </div>
+</div>
+
+<script>
+let products=[],cart=[],orders=[],currentProduct=null;
+
+function switchTab(tab){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+document.querySelectorAll('.content').forEach(c=>c.classList.remove('active'));
+event.target.classList.add('active');document.getElementById(tab).classList.add('active');
+if(tab==='pos')renderProducts();if(tab==='settings')renderProductList();}
+
+function showSection(id,btn){document.querySelectorAll('.sub-tab').forEach(t=>t.classList.remove('active'));
+btn.classList.add('active');document.querySelectorAll('.setting-section').forEach(s=>s.classList.remove('active'));
+document.getElementById(id).classList.add('active');if(id==='stock')renderStock();if(id==='orders')renderOrders();}
+
+function saveProducts(){localStorage.setItem('products',JSON.stringify(products));}
+function loadProducts(){const p=localStorage.getItem('products');if(p)products=JSON.parse(p);}
+function saveOrders(){localStorage.setItem('orders',JSON.stringify(orders));}
+function loadOrders(){const o=localStorage.getItem('orders');if(o)orders=JSON.parse(o);}
+
+function renderProducts(){
+const cats=[...new Set(products.map(p=>p.category))];
+const tabs=document.getElementById('categoryTabs');
+if(cats.length===0){tabs.innerHTML='';document.getElementById('productsGrid').innerHTML='<p style="text-align:center;color:#999;">尚無商品</p>';return;}
+tabs.innerHTML=cats.map((c,i)=>`<button class="category-tab ${i===0?'active':''}" onclick="filterCategory('${c}',this)">${c}</button>`).join('');
+renderCategory(cats[0]);
+}
+function filterCategory(c,el){document.querySelectorAll('.category-tab').forEach(t=>t.classList.remove('active'));
+el.classList.add('active');renderCategory(c);}
+function renderCategory(cat){
+const grid=document.getElementById('productsGrid');
+const filtered=products.filter(p=>p.category===cat);
+grid.innerHTML=filtered.map(p=>`<button class="product-btn" onclick="selectProduct(${p.id})">${p.name}<br>NT$${p.price}</button>`).join('');
+}
+function selectProduct(id){const p=products.find(x=>x.id===id);if(!p)return;
+if(p.specs&&p.specs.length>0){currentProduct=p;showSpecModal(p);}else addToCart(p,null,p.price);}
+function showSpecModal(p){const m=document.getElementById('specModal');document.getElementById('modalProductName').textContent=p.name;
+document.getElementById('modalSpecOptions').innerHTML=p.specs.map(s=>`<button class="product-btn" style="width:100%;margin-top:5px;" onclick="selectSpec('${s.name}',${s.price})">${s.name} - NT$${s.price}</button>`).join('');
+m.style.display='flex';}
+function closeModal(){document.getElementById('specModal').style.display='none';currentProduct=null;}
+function selectSpec(name,price){if(currentProduct){addToCart(currentProduct,name,price);closeModal();}}
+function addToCart(p,spec,price){const i=cart.find(x=>x.productId===p.id&&x.spec===spec);
+if(i)i.qty++;else cart.push({productId:p.id,name:p.name,spec:spec,price:price,qty:1});renderCart();}
+function renderCart(){const c=document.getElementById('cartItems');let total=0;
+c.innerHTML=cart.map((i,idx)=>{total+=i.price*i.qty;return `<div class="cart-item"><span>${i.name}${i.spec?'('+i.spec+')':''}</span><div><button class="qty-btn" onclick="changeQty(${idx},-1)">-</button>${i.qty}<button class="qty-btn" onclick="changeQty(${idx},1)">+</button></div></div>`;}).join('');
+document.getElementById('cartTotal').textContent=total;}
+function changeQty(i,chg){cart[i].qty+=chg;if(cart[i].qty<=0)cart.splice(i,1);renderCart();}
+function clearCart(){cart=[];renderCart();}
+function checkout(){if(cart.length===0){alert('尚未選擇商品');return;}
+const total=cart.reduce((s,i)=>s+i.price*i.qty,0);
+orders.unshift({id:Date.now(),date:new Date().toLocaleString(),items:[...cart],total});saveOrders();
+alert('結帳成功！金額 NT$'+total);cart=[];renderCart();}
+
+function addSpecField(){const c=document.getElementById('specsContainer');
+const d=document.createElement('div');d.innerHTML=`<input placeholder='規格'><input type='number' placeholder='價格'><input type='number' placeholder='庫存' value='50'>`;c.appendChild(d);}
+function addProduct(){const n=document.getElementById('productName').value.trim();
+const cat=document.getElementById('productCategory').value.trim();
+const price=parseInt(document.getElementById('productPrice').value);
+const stock=parseInt(document.getElementById('productStock').value);
+if(!n||!price){alert('請填寫完整資料');return;}
+const specs=[];document.querySelectorAll('#specsContainer div').forEach(div=>{const ins=div.querySelectorAll('input');
+if(ins[0].value&&ins[1].value)specs.push({name:ins[0].value,price:parseInt(ins[1].value),stock:parseInt(ins[2].value)||0});});
+products.push({id:Date.now(),name:n,category:cat,price:price,specs:specs,stock:specs.length?0:stock});
+saveProducts();renderProductList();alert('商品新增成功');
+['productName','productCategory','productPrice'].forEach(id=>document.getElementById(id).value='');
+document.getElementById('productStock').value='50';document.getElementById('specsContainer').innerHTML='';}
+function renderProductList(){const list=document.getElementById('productList');
+list.innerHTML=products.map(p=>`<div class='product-item'><strong>${p.name}</strong> (${p.category})<br>
+<small>NT$${p.price}</small><br>${p.specs.length>0?`<small>規格:${p.specs.map(s=>s.name).join(',')}</small>`:`<small>庫存:${p.stock}</small>`}
+<div style='text-align:right'><button class='btn-delete' onclick='deleteProduct(${p.id})'>刪除</button></div></div>`).join('');}
+function deleteProduct(id){if(confirm('確定刪除？')){products=products.filter(p=>p.id!==id);saveProducts();renderProductList();}}
+function renderStock(){const t=document.getElementById('stockTable');let rows=[];
+products.forEach(p=>{if(p.specs.length>0)p.specs.forEach(s=>rows.push(`<tr><td>${p.name}</td><td>${s.name}</td><td class='${s.stock<10?'stock-low':'stock-ok'}'>${s.stock}</td><td>${s.stock<10?'庫存不足':'正常'}</td></tr>`));
+else rows.push(`<tr><td>${p.name}</td><td>-</td><td class='${p.stock<10?'stock-low':'stock-ok'}'>${p.stock}</td><td>${p.stock<10?'庫存不足':'正常'}</td></tr>`);});
+t.innerHTML=rows.join('');}
+function renderOrders(){const l=document.getElementById('orderList');
+if(orders.length===0){l.innerHTML='<p style="text-align:center;color:#999;">尚無訂單</p>';return;}
+l.innerHTML=orders.map(o=>`<div class='order-item'><div><strong>訂單 #${o.id}</strong><br>${o.date}</div>
+<div>${o.items.map(i=>`${i.name}${i.spec?'('+i.spec+')':''} × ${i.qty} = NT$${i.price*i.qty}`).join('<br>')}</div>
+<div style='text-align:right;color:#2E7D32;font-weight:bold;'>總計 NT$${o.total}</div></div>`).join('');}
+loadProducts();loadOrders();renderProducts();renderCart();
+</script>
+</body>
+</html>
